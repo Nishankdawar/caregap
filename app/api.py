@@ -10,9 +10,10 @@ from app.auth import User, current_user, require
 from app.db import tenant_session
 from app.ingest import pipeline
 from app.ingest.sources import configured_source
+from app.rules import urgency
 from app.models import (Claim, GoldenMember as G, IngestReject, IngestRun, OutreachOutcome)
 from app.schemas import (ClaimOut, MemberDetail, MemberList, OutcomeIn, OutcomeOut, SearchIn,
-                         WorklistIn, member_out, recent_cutoff)
+                         TodayIn, TodayList, WorklistIn, member_out, recent_cutoff, today_out)
 
 router = APIRouter()
 staff = require("care_manager", "admin")
@@ -37,6 +38,16 @@ def _page(session, filters, order, body) -> MemberList:
     rows = session.scalars(select(G).where(*filters).order_by(*order)
                            .limit(body.limit).offset(body.offset))
     return MemberList(total=total, items=[member_out(r) for r in rows])
+
+
+def _todays_order():
+    """The call list's order, except a gap closing soon counts as 2. The call list itself is unchanged."""
+    weights = urgency.weights()
+    gap_score = sum(case((column == "OPEN", weights.get(code, 1)), else_=0)
+                    for code, column in GAP_COLUMN.items())
+    recent = func.coalesce(G.last_reached_at > recent_cutoff(), False)
+    return [case((recent, 1), else_=0), G.risk_tier.desc(), gap_score.desc(),
+            G.last_contact_at.asc().nulls_first(), G.mbr_id]
 
 
 @router.get("/me",
@@ -92,6 +103,18 @@ def worklist(body: WorklistIn, user: User = Depends(staff)):
              G.last_contact_at.asc().nulls_first(), G.mbr_id]
     with tenant_session(user.tenant_id) as session:
         return _page(session, filters, order, body)
+
+
+@router.post("/worklist/today", response_model=TodayList,
+              tags=["Call list"], summary="Today's 20 for one care manager",
+              description="Up to 20 members from that care manager's call list. Same rules and order, except a pending check closing soon counts as 2.")
+def todays_list(body: TodayIn, user: User = Depends(staff)):
+    query = (select(G).where(G.tenant_id == user.tenant_id, G.in_worklist.is_(True),
+                             G.care_manager == body.care_manager)
+             .order_by(*_todays_order()).limit(config.TODAY_LIST_SIZE))
+    with tenant_session(user.tenant_id) as session:
+        items = [today_out(row) for row in session.scalars(query)]
+    return TodayList(total=len(items), items=items)
 
 
 @router.get("/members/{member_id}", response_model=MemberDetail,

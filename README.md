@@ -170,6 +170,14 @@ Any other `outreach_opt_out` value is treated like blank.
 - **Reached:** the person stays on the list while a check is pending, but moves below the others for 7 days, so they are not called again right away. **The 7 days is our own assumption.**
 - The call list can show all, only recently called, or hide them (`recently_called`).
 
+## Today's 20 and closing windows
+
+- **Today's 20** (`POST /worklist/today`) is up to 20 people from one care manager's call list. 20 is a cap, not a quota.
+- `app/rules/measure_windows.csv` gives the last date each check can be closed. A pending check ending in **under 30 days** counts as 2 instead of 1 in the "more pending checks" step. Risk and the recent-contact rule keep their places. The existing call list is **unchanged**, so both views can be compared.
+- **Assumption:** after its last date a check can no longer be closed, so it is not urgent and counts as 1. It is **not** removed from the list.
+- The order is worked out on every read and never stored, so saved records need no rebuild.
+- Settings: `URGENT_WINDOW_DAYS` (default 30) and `TODAY` (default: the real date in UTC).
+
 ## Screen (UI)
 
 We built the main service (backend) first, then a basic screen. The task says a call-list screen is not needed, so this is extra.

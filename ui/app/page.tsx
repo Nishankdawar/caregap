@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, Me, setKey } from "@/lib/api";
 
-const TABS = [["worklist", "Call list"], ["search", "Search all members"], ["status", "Status"], ["admin", "Admin view"]] as const;
+const TABS = [["worklist", "Call list"], ["today", "Today's 20"], ["search", "Search all members"], ["status", "Status"], ["admin", "Admin view"]] as const;
 
 // Only rendered for staff, so agent keys never ask for status.
 function StatusArea({ full }: { full: boolean }) {
@@ -66,7 +66,7 @@ export default function Home() {
           </nav>
           {open && <MemberDetail id={open} canRecord onBack={() => setOpen(null)} onChange={() => setVersion((v) => v + 1)} />}
           {/* The list stays mounted so filters and page survive opening a member. */}
-          {(tab === "worklist" || tab === "search") && (
+          {(tab === "today" || tab === "worklist" || tab === "search") && (
             <div hidden={!!open}>
               <Members key={tab} mode={tab} onOpen={setOpen} version={version} />
             </div>

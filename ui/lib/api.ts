@@ -4,7 +4,7 @@ export type Member = {
   care_manager: string | null; risk_tier: number; col_e_status: string | null; col_e_source: string | null;
   cbp_status: string | null; cbp_source: string | null; consent: string; consent_reason: string | null;
   last_contact_at: string | null; last_contact_outcome: string | null; phone_warning: boolean;
-  in_worklist: boolean; recently_called: boolean; snapshot_date: string;
+  in_worklist: boolean; recently_called: boolean; urgent_gaps?: string[]; snapshot_date: string;
 };
 export type Detail = Member & {
   claims: { code: string; service_date: string; received_date: string; note: string }[];

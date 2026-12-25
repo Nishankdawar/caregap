@@ -156,6 +156,53 @@
         ]
       }
     },
+    "/worklist/today": {
+      "post": {
+        "tags": [
+          "Call list"
+        ],
+        "summary": "Today's 20 for one care manager",
+        "description": "Up to 20 members from that care manager's call list. Same rules and order, except a pending check closing soon counts as 2.",
+        "operationId": "todays_list_worklist_today_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/members/{member_id}": {
       "get": {
         "tags": [
@@ -1170,6 +1217,296 @@
         "additionalProperties": false,
         "type": "object",
         "title": "SearchIn"
+      },
+      "TodayIn": {
+        "properties": {
+          "care_manager": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Care Manager"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "care_manager"
+        ],
+        "title": "TodayIn"
+      },
+      "TodayList": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TodayMember"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "TodayList"
+      },
+      "TodayMember": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "mbr_id": {
+            "type": "string",
+            "title": "Mbr Id"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "preferred_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Language"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "care_manager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Care Manager"
+          },
+          "risk_tier": {
+            "type": "integer",
+            "title": "Risk Tier"
+          },
+          "col_e_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Col E Status"
+          },
+          "col_e_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Col E Source"
+          },
+          "cbp_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cbp Status"
+          },
+          "cbp_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cbp Source"
+          },
+          "consent": {
+            "type": "string",
+            "title": "Consent"
+          },
+          "consent_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Reason"
+          },
+          "deceased_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deceased Date"
+          },
+          "last_contact_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact At"
+          },
+          "last_contact_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact Outcome"
+          },
+          "last_reached_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reached At"
+          },
+          "phone_warning": {
+            "type": "boolean",
+            "title": "Phone Warning"
+          },
+          "in_worklist": {
+            "type": "boolean",
+            "title": "In Worklist"
+          },
+          "snapshot_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Snapshot Date"
+          },
+          "recently_called": {
+            "type": "boolean",
+            "title": "Recently Called",
+            "default": false
+          },
+          "urgent_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Urgent Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "mbr_id",
+          "first_name",
+          "last_name",
+          "sex",
+          "birth_year",
+          "preferred_language",
+          "phone",
+          "care_manager",
+          "risk_tier",
+          "col_e_status",
+          "col_e_source",
+          "cbp_status",
+          "cbp_source",
+          "consent",
+          "consent_reason",
+          "deceased_date",
+          "last_contact_at",
+          "last_contact_outcome",
+          "last_reached_at",
+          "phone_warning",
+          "in_worklist",
+          "snapshot_date",
+          "urgent_gaps"
+        ],
+        "title": "TodayMember"
       },
       "ValidationError": {
         "properties": {

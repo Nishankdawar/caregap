@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import text
 
@@ -135,3 +135,32 @@ def test_search_inside_the_worklist_keeps_consent(client, make_tenant, files):
     _, keys = load(make_tenant, files, [member("A", first_name="Zed"),
                                         member("B", first_name="Zed", outreach_opt_out="Y")])
     assert ids(worklist(client, keys, text="zed")) == ["A"]
+
+
+def test_gap_closing_soon_counts_double(client, make_tenant, files, monkeypatch):
+    # From 26 Dec 2026, COL-E (12 Jan) is under 30 days away and CBP (2 Feb) is not.
+    monkeypatch.setattr(config, "TODAY", date(2026, 12, 26))
+    _, keys = load(make_tenant, files, [
+        member("A-CBP", open_gaps=["CBP"]),
+        member("B-COL", open_gaps=["COL-E"]),                      # score 2
+        member("C-BOTH", open_gaps=["CBP", "COL-E"]),              # score 3
+        member("D-RISK", open_gaps=["CBP"], risk_tier=3),          # risk still comes first
+        member("E-OTHER", open_gaps=["COL-E"], care_manager="Manager B")])
+    # The existing call list is unchanged: B-COL still ties with A-CBP.
+    assert ids(worklist(client, keys, care_manager="Manager A")) == ["D-RISK", "C-BOTH", "A-CBP", "B-COL"]
+    assert "urgent_gaps" not in worklist(client, keys)[0]
+
+    def todays():
+        response = client.post("/worklist/today", json={"care_manager": "Manager A"},
+                               headers=keys["care_manager"])
+        assert response.status_code == 200, response.text
+        return response.json()["items"]
+
+    assert ids(todays()) == ["D-RISK", "C-BOTH", "B-COL", "A-CBP"]
+    assert todays()[2]["urgent_gaps"] == ["COL-E"]
+    monkeypatch.setattr(config, "TODAY_LIST_SIZE", 2)
+    assert ids(todays()) == ["D-RISK", "C-BOTH"]
+    monkeypatch.setattr(config, "TODAY_LIST_SIZE", 20)
+    # After the last date it counts once again, so B-COL ties with A-CBP on score.
+    monkeypatch.setattr(config, "TODAY", date(2027, 1, 13))
+    assert ids(todays()) == ["D-RISK", "C-BOTH", "A-CBP", "B-COL"]

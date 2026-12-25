@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import config
+from app.rules import urgency
 
 Measure = Literal["COL-E", "CBP"]
 Outcome = Literal["reached", "voicemail", "no_answer", "wrong_number", "asked_not_to_call"]
@@ -28,6 +29,11 @@ class WorklistIn(Page):
     care_manager: str | None = Field(None, max_length=100)
     gap: Measure | None = None
     recently_called: Literal["all", "only", "exclude"] = "all"
+
+
+class TodayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    care_manager: str = Field(min_length=1, max_length=100)
 
 
 class OutcomeIn(BaseModel):
@@ -80,6 +86,22 @@ def member_out(row) -> MemberOut:
 class MemberList(BaseModel):
     total: int
     items: list[MemberOut]
+
+
+class TodayMember(MemberOut):
+    urgent_gaps: list[str]  # pending checks whose window is about to end
+
+
+class TodayList(BaseModel):
+    total: int
+    items: list[TodayMember]
+
+
+def today_out(row) -> TodayMember:
+    weights = urgency.weights()
+    urgent = [code for code, status in (("COL-E", row.col_e_status), ("CBP", row.cbp_status))
+              if status == "OPEN" and weights.get(code, 1) > 1]
+    return TodayMember(**member_out(row).model_dump(), urgent_gaps=urgent)
 
 
 class ClaimOut(BaseModel):
