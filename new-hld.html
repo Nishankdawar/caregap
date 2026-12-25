@@ -9,7 +9,7 @@
   h1{margin:0 0 4px;font-size:26px}
   p{margin:4px 0 12px}
   .wrap{overflow-x:auto;border:1.5px solid #d9d4c5;border-radius:12px;background:#fff}
-  svg{display:block;width:100%;min-width:1000px;height:auto}
+  svg{display:block;width:100%;min-width:1200px;height:auto}
   .flow{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9 8;animation:flow .9s linear infinite}
   @keyframes flow{to{stroke-dashoffset:-17}}
   .paused .flow{animation-play-state:paused}
@@ -21,21 +21,64 @@
 </head>
 <body>
 <h1>caregap: how the whole system works</h1>
-<p><button onclick="this.textContent=document.body.classList.toggle('paused')?'Play':'Pause'">Pause</button></p>
-<div class="wrap"><svg id="d" viewBox="0 0 1300 1130" role="img" aria-label="Five flows, each left to right: automatic loading, recovery after a crash, what the database holds, what the screen shows, and saving a call result"></svg></div>
-
+<p>
+  <span class="key" style="color:#1971c2"><i></i>loading data</span>
+  <span class="key" style="color:#7048e8"><i></i>building the golden record</span>
+  <span class="key" style="color:#2f9e44"><i></i>dashboard reading</span>
+  <span class="key" style="color:#e8590c"><i></i>care manager updating</span>
+  <button onclick="this.textContent=document.body.classList.toggle('paused')?'Play':'Pause'">Pause</button>
+</p>
+<h2>The complete system in one picture</h2>
+<div class="wrap"><svg id="d" viewBox="0 0 1760 930" role="img" aria-label="The whole system: worker, database, API, screen and AI agents"></svg></div>
+<p>Read it from left to right. Data comes in from the vendor (blue), is turned into one record per member (purple), is shown on the screen (green), and is updated by care managers (orange). Each part is explained below, one at a time.</p>
+<h2>Flow 1: loading data</h2>
+<div class="wrap"><svg id="f1" viewBox="0 17 1300 190" role="img" aria-label="Flow 1: loading data"></svg></div>
+<ul>
+  <li>Nobody presses a button. A separate program, the <b>worker</b>, loads the data when it starts and then every 15 minutes.</li>
+  <li>It reads the recent claims first, then the member pages one by one.</li>
+  <li>Each page is saved in one <b>transaction</b>, which means: either everything for that page is saved, or nothing is.</li>
+  <li>Only one load can run at a time for one organisation.</li>
+</ul>
+<h2>Flow 2: what happens after a crash</h2>
+<div class="wrap"><svg id="f2" viewBox="0 197 1300 190" role="img" aria-label="Flow 2: what happens after a crash"></svg></div>
+<ul>
+  <li><b>Does Docker restart the worker by itself?</b> Yes, because we told it to. Our <code>docker-compose.yml</code> has the line <code>restart: unless-stopped</code> for the worker. Without that line it would stay down.</li>
+  <li>Docker watches the program inside the container. If it ends or crashes, Docker starts it again. It also starts it after the server reboots. We tested this by force-killing the worker on the server: it came back on its own.</li>
+  <li><b>When it does not restart:</b> if a person stops it on purpose. Also, if the program is stuck but still running, Docker does not notice. We have no check for a stuck worker yet; the time of the last load on the screen is how you would spot it.</li>
+  <li>After restarting, the worker finds the unfinished run, sees which steps have a checkpoint, and does only the rest. Page 3 is read again from its start.</li>
+  <li>If a load fails without crashing (for example a bad file), the worker tries again after 30 seconds.</li>
+</ul>
+<h2>Flow 3: the tables</h2>
+<div class="wrap"><svg id="f3" viewBox="0 377 1300 310" role="img" aria-label="Flow 3: the tables"></svg></div>
+<ul>
+  <li>The first three tables keep what we received or what a care manager did. We only add rows to them, never change them.</li>
+  <li><b>golden_member</b> is worked out from those three, so it can always be rebuilt.</li>
+  <li>The helper tables keep track of loads, bad records and logins.</li>
+</ul>
+<h2>Flow 4: showing data</h2>
+<div class="wrap"><svg id="f4" viewBox="0 690 1300 240" role="img" aria-label="Flow 4: showing data"></svg></div>
+<ul>
+  <li>The screen and AI agents never touch the database. They ask the API.</li>
+  <li>The API finds your organisation from your login and returns only that organisation's data.</li>
+  <li>The call list is worked out in advance, so reading it is fast.</li>
+</ul>
+<h2>Flow 5: recording a call</h2>
+<div class="wrap"><svg id="f5" viewBox="0 947 1300 190" role="img" aria-label="Flow 5: recording a call"></svg></div>
+<ul>
+  <li>The call result is added as a new row, with who saved it and when.</li>
+  <li>That one member is then rebuilt, so the list changes at once.</li>
+  <li>If the screen sends the same result twice (for example after a network problem), it is saved only once.</li>
+</ul>
 <h2>Good to know</h2>
 <ul>
-  <li>Boxes with the same name (golden_member, API, Screen, Merge + rules) are the <b>same thing</b>, drawn once per row.</li>
-  <li><b>Loading twice changes nothing:</b> a row that is already saved is ignored, and golden_member is updated only if a value changed.</li>
-  <li>Every row carries its organisation (tenant). The login decides the tenant, and the database blocks all others.</li>
-  <li>Personal details never appear in web addresses or logs.</li>
-  <li><b>Admin view</b> on the screen shows the tables, read-only. It is for admins only; the demo leaves it open.</li>
-  <li>The data comes from the exported files today. The same worker can call the vendor's API (3 requests a second, waits on 429).</li>
+  <li><b>Loading twice changes nothing:</b> a row already saved is ignored.</li>
+  <li>Every row carries its organisation. The database also blocks other organisations' rows.</li>
+  <li>The data comes from the exported files today. The worker can also call the vendor's API.</li>
+  <li><b>Admin view</b> is for admins only. The demo leaves it open.</li>
 </ul>
-
+<style>.wrap svg{min-width:1000px} h2{margin-top:34px} li{max-width:1000px;line-height:1.6}</style>
 <script>
-const NS="http://www.w3.org/2000/svg", svg=document.getElementById("d");
+const NS="http://www.w3.org/2000/svg"; let svg=document.getElementById("d");
 const C={load:"#1971c2",build:"#7048e8",read:"#2f9e44",write:"#e8590c",ink:"#1e1e1e"};
 let seed=7;
 const jit=(a=2.2)=>{seed=(seed*16807)%2147483647;return (seed/2147483647-.5)*2*a};
@@ -67,7 +110,52 @@ function label(x,y,str,color){
   svg.insertBefore(el("rect",{x:b.x-4,y:b.y-1,width:b.width+8,height:b.height+2,fill:"#fff",rx:4}),t);
 }
 
-// Five rows, each read left to right. Nothing crosses.
+// frames
+box(650,90,500,810,"#f8f9fa",true); text(900,120,"PostgreSQL (Row-Level Security: one tenant at a time)",15);
+box(1250,150,250,700,"#fff9db",true); text(1375,178,"FastAPI service",17);
+
+// boxes
+node(30,150,250,90,"#d0ebff","Vendor: member pages","GET /v1/members?page=N","25 per page, 3 requests/sec");
+node(30,330,250,90,"#d0ebff","Vendor: recent claims","GET /v1/claims/recent");
+node(370,200,220,190,"#a5d8ff","Background worker","claims first, then pages","check each record","one step at a time","skip what is done");
+node(690,150,180,80,"#e7f5ff","member_source","members, as sent");
+node(690,320,180,80,"#e7f5ff","claim","claims, as sent");
+node(690,620,180,80,"#ffe8cc","outreach_outcome","call results");
+node(690,760,180,80,"#f1f3f5","ingest_checkpoint","and ingest_run");
+node(920,760,190,80,"#f1f3f5","ingest_reject","bad records");
+node(940,220,170,110,"#e5dbff","Merge + rules","newest date wins","COL-E, CBP","can we contact?");
+node(930,480,190,100,"#b2f2bb","golden_member","one row per member","status + call order");
+node(1270,200,210,100,"#fff3bf","Login check","API key → tenant","and role");
+node(1270,420,210,150,"#d3f9d8","Read APIs","POST /worklist","POST /members/search","GET /members/{id}");
+node(1270,620,210,90,"#ffe8cc","Update API","POST /members/{id}","/outcomes");
+node(1270,740,210,90,"#f1f3f5","Status + admin view","GET /admin/status","GET /admin/tables");
+node(1580,220,160,90,"#eebefa","AI agents","member lookup");
+node(1580,420,160,170,"#d3f9d8","Dashboard","care manager","call list, search,","member page, update,","status, admin view");
+
+// loading
+arrow([[280,195],[368,240]],C.load); arrow([[280,375],[368,345]],C.load); label(322,205,"1. fetch",C.load);
+arrow([[592,235],[688,190]],C.load); arrow([[592,330],[688,360]],C.load); label(635,265,"2. save",C.load);
+arrow([[520,392],[520,800],[688,800]],C.load); label(590,792,"checkpoint",C.load);
+arrow([[440,392],[440,875],[1015,875],[1015,842]],C.load); label(720,880,"bad record",C.load);
+node(370,30,220,80,"#fff3bf","Timer","at start, then every 15 min");
+arrow([[480,112],[480,198]],C.load); label(480,150,"starts",C.load);
+// building
+arrow([[872,190],[938,250]],C.build); arrow([[872,360],[938,300]],C.build);
+arrow([[872,640],[900,640],[900,320],[938,320]],C.build);
+arrow([[1025,332],[1025,478]],C.build); label(1025,375,"3. build",C.build);
+// reading
+arrow([[1578,455],[1482,455]],C.read); label(1532,446,"4. ask",C.read);
+arrow([[1482,540],[1578,540]],C.read); label(1532,560,"results",C.read);
+arrow([[1268,500],[1122,500]],C.read); label(1190,492,"query",C.read);
+arrow([[1122,555],[1268,555]],C.read); label(1185,575,"rows",C.read);
+arrow([[1268,440],[1140,440],[1140,425],[800,425],[800,402]],C.read);
+arrow([[800,425],[800,618]],C.read); label(800,500,"member page also",C.read); label(800,518,"reads history",C.read);
+arrow([[1578,265],[1482,250]],C.read); label(1532,238,"lookup",C.read);
+// updating
+arrow([[1640,592],[1640,655],[1482,655]],C.write); label(1600,675,"5. record call",C.write);
+arrow([[1268,665],[872,665]],C.write); label(1060,657,"save call result",C.write);
+arrow([[872,690],[1060,690],[1060,582]],C.write); label(980,710,"rebuild this member",C.write);
+
 const X=[20,285,550,815,1080], W=200, H=120;
 function row(y,color,title,boxes,arrows){
   box(5,y-48,1290,H+56,"none",true);
@@ -82,6 +170,7 @@ const golden=["#b2f2bb","golden_member","one clean row","per member"];
 const rules=["#e5dbff","Merge + rules","newest date wins","pending or done?","can we call?"];
 const blue="#e7f5ff", ok="#d3f9d8";
 
+svg=document.getElementById("f1");
 row(65,C.load,"1. Loading: automatic, by a background worker",[
   [0,"#fff3bf","Timer","at start, then","every 15 minutes"],
   [1,"#a5d8ff","Worker","separate container","one load at a time","per organisation"],
@@ -90,6 +179,8 @@ row(65,C.load,"1. Loading: automatic, by a background worker",[
   [4,blue,"PostgreSQL","all saved,","or nothing saved"]],
   [[0,"start"],[1,"fetch"],[2,"each step"],[3,"commit"]]);
 
+
+svg=document.getElementById("f2");
 row(245,"#c92a2a","2. If the worker crashes: checkpoints",[
   [0,ok,"Saved ✔","claims, page 1, 2","have a row in","ingest_checkpoint"],
   [1,"#ffc9c9","Crash on page 3","half-done page 3","is rolled back"],
@@ -98,6 +189,8 @@ row(245,"#c92a2a","2. If the worker crashes: checkpoints",[
   [4,ok,"Continue","pages 3, 4, 5","run marked done"]],
   [[0,"then"],[1,""],[2,""],[3,""]]);
 
+
+svg=document.getElementById("f3");
 row(425,C.build,"3. Inside the database",[
   [0,blue,"member_source","members as sent","never changed"],
   [1,blue,"claim","claims as sent","never changed"],
@@ -108,6 +201,8 @@ row(425,C.build,"3. Inside the database",[
   .forEach(([name,what,col])=>node(X[col],575,W,70,"#f1f3f5",name,what));
 box(5,555,1290,110,"none",true); text(1180,615,"helper tables",15);
 
+
+svg=document.getElementById("f4");
 // 4: one API feeds three readers.
 box(5,690,1290,240,"none",true);
 text(20,718,"4. What the screen shows",19,C.read,"start").setAttribute("font-weight","bold");
@@ -122,12 +217,15 @@ arrow([[488,820],[650,820],[650,756],[811,756]],C.read);
 arrow([[488,820],[650,820],[650,884],[811,884]],C.read);
 label(560,808,"results",C.read);
 
+
+svg=document.getElementById("f5");
 row(995,C.write,"5. A care manager records a call",[
   [0,ok,"Screen","care manager","saves the result"],
   [1,"#fff3bf","API","same call sent twice","is saved once"],
   [2,"#ffe8cc","outreach_outcome","new row,","who and when"],
   [3,...rules],[4,...golden]],
   [[0,"send"],[1,"save"],[2,"rebuild"],[3,"update"]]);
+
 </script>
 </body>
 </html>
