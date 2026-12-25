@@ -9,7 +9,7 @@
   h1{margin:0 0 4px;font-size:26px}
   p{margin:4px 0 12px}
   .wrap{overflow-x:auto;border:1.5px solid #d9d4c5;border-radius:12px;background:#fff}
-  svg{display:block;width:100%;min-width:1200px;height:auto}
+  svg{display:block;width:100%;min-width:1000px;height:auto}
   .flow{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9 8;animation:flow .9s linear infinite}
   @keyframes flow{to{stroke-dashoffset:-17}}
   .paused .flow{animation-play-state:paused}
@@ -21,24 +21,19 @@
 </head>
 <body>
 <h1>caregap: how the whole system works</h1>
-<p>
-  <span class="key" style="color:#1971c2"><i></i>loading data</span>
-  <span class="key" style="color:#7048e8"><i></i>building the golden record</span>
-  <span class="key" style="color:#2f9e44"><i></i>dashboard reading</span>
-  <span class="key" style="color:#e8590c"><i></i>care manager updating</span>
-  <button onclick="this.textContent=document.body.classList.toggle('paused')?'Play':'Pause'">Pause</button>
-</p>
-<div class="wrap"><svg id="d" viewBox="0 0 1760 930" role="img" aria-label="System diagram: vendor data is ingested into PostgreSQL, merged into golden records, read by the dashboard and updated by care managers"></svg></div>
+<p><button onclick="this.textContent=document.body.classList.toggle('paused')?'Play':'Pause'">Pause</button></p>
+<div class="wrap"><svg id="d" viewBox="0 0 1300 660" role="img" aria-label="Three flows, each left to right: loading data, showing it on the dashboard, and saving a call result"></svg></div>
 
-<h2>Step by step</h2>
-<ol>
-  <li><b>Fetch.</b> Ingestion reads recent claims first, then member pages one by one. The demo reads the exported files; the same code can call the vendor's API.</li>
-  <li><b>Save as sent.</b> Rows go into <b>member_source</b> and <b>claim</b> and are never changed. Each finished step is noted in <b>ingest_checkpoint</b>, so a crash continues from there. Bad records go to <b>ingest_reject</b>.</li>
-  <li><b>Build the golden record.</b> For each changed member we combine member_source, claim and outreach_outcome, apply the COL-E, CBP and contact rules, and write one row in <b>golden_member</b>. This happens in the same database transaction as the save.</li>
-  <li><b>Read.</b> The dashboard calls the API. The call list and search read only golden_member. Opening a member also reads their claims and call results.</li>
-  <li><b>Update.</b> A care manager records a call result. It is added to <b>outreach_outcome</b> and that member's golden record is rebuilt at once.</li>
-</ol>
-<p>Every row carries the organisation (tenant) it belongs to. The login decides the tenant, and the database blocks all other tenants' rows.</p>
+<h2>Is ingestion a background job?</h2>
+<p><b>Not yet.</b> It runs only when an admin starts it (<b>POST /admin/ingest</b> or a command). There is no timer. The request waits until the load ends, which takes about a second for these files. For large data it should become a background worker that takes jobs from a queue.</p>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Boxes with the same name (golden_member, API, Dashboard, Merge + rules) are the <b>same thing</b>, drawn once per row.</li>
+  <li>Ingestion also remembers which steps are done, so after a crash it continues from there. Bad records are set aside.</li>
+  <li>When you open one member, the screen also shows their claims and past call results.</li>
+  <li>Each organisation sees only its own data.</li>
+</ul>
 
 <script>
 const NS="http://www.w3.org/2000/svg", svg=document.getElementById("d");
@@ -73,50 +68,37 @@ function label(x,y,str,color){
   svg.insertBefore(el("rect",{x:b.x-4,y:b.y-1,width:b.width+8,height:b.height+2,fill:"#fff",rx:4}),t);
 }
 
-// frames
-box(650,90,500,810,"#f8f9fa",true); text(900,120,"PostgreSQL (Row-Level Security: one tenant at a time)",15);
-box(1250,150,250,700,"#fff9db",true); text(1375,178,"FastAPI service",17);
+// Three rows, each read left to right. Nothing crosses.
+const X=[20,285,550,815,1080], W=200, H=110;
+function row(y,color,title,boxes,arrows){
+  text(20,y-18,title,20,color,"start").setAttribute("font-weight","bold");
+  boxes.forEach(([col,fill,name,...lines])=>node(X[col],y,W,H,fill,name,...lines));
+  arrows.forEach(([col,words,to])=>{
+    const end=to??col+1, a=X[col]+W+3, b=X[end]-4;
+    arrow([[a,y+H/2],[b,y+H/2]],color); label((a+b)/2,y+H/2-12,words,color);
+  });
+}
+const golden=["#b2f2bb","golden_member","one clean row","per member"];
+const rules=["#e5dbff","Merge + rules","newest date wins","pending or done?","can we call?"];
 
-// boxes
-node(30,150,250,90,"#d0ebff","Vendor: member pages","GET /v1/members?page=N","25 per page, 3 requests/sec");
-node(30,330,250,90,"#d0ebff","Vendor: recent claims","GET /v1/claims/recent");
-node(370,200,220,190,"#a5d8ff","Ingestion","claims first, then pages","check each record","retry, wait on 429","skip what is done");
-node(690,150,180,80,"#e7f5ff","member_source","members, as sent");
-node(690,320,180,80,"#e7f5ff","claim","claims, as sent");
-node(690,620,180,80,"#ffe8cc","outreach_outcome","call results");
-node(690,760,180,80,"#f1f3f5","ingest_checkpoint","and ingest_run");
-node(920,760,190,80,"#f1f3f5","ingest_reject","bad records");
-node(940,220,170,110,"#e5dbff","Merge + rules","newest date wins","COL-E, CBP","can we contact?");
-node(930,480,190,100,"#b2f2bb","golden_member","one row per member","status + call order");
-node(1270,200,210,100,"#fff3bf","Login check","API key → tenant","and role");
-node(1270,420,210,150,"#d3f9d8","Read APIs","POST /worklist","POST /members/search","GET /members/{id}");
-node(1270,620,210,90,"#ffe8cc","Update API","POST /members/{id}","/outcomes");
-node(1270,740,210,90,"#f1f3f5","Admin APIs","POST /admin/ingest","GET /admin/status");
-node(1580,220,160,90,"#eebefa","AI agents","member lookup");
-node(1580,420,160,170,"#d3f9d8","Dashboard","care manager","call list, search,","member page,","call result form");
+row(60,C.load,"1. Loading data (an admin starts it)",[
+  [0,"#d0ebff","Vendor data","member pages","recent claims"],
+  [1,"#a5d8ff","Ingestion","fetch and check","claims first"],
+  [2,"#e7f5ff","member_source","+ claim","saved as sent"],
+  [3,...rules],[4,...golden]],
+  [[0,"fetch"],[1,"save"],[2,"read"],[3,"write"]]);
 
-// loading
-arrow([[280,195],[368,240]],C.load); arrow([[280,375],[368,345]],C.load); label(322,205,"1. fetch",C.load);
-arrow([[592,235],[688,190]],C.load); arrow([[592,330],[688,360]],C.load); label(635,265,"2. save",C.load);
-arrow([[520,392],[520,800],[688,800]],C.load); label(590,792,"mark step done",C.load);
-arrow([[440,392],[440,875],[1015,875],[1015,842]],C.load); label(720,880,"bad record",C.load);
-arrow([[1270,800],[1200,800],[1200,60],[480,60],[480,198]],C.load); label(840,65,"admin starts a load",C.load);
-// building
-arrow([[872,190],[938,250]],C.build); arrow([[872,360],[938,300]],C.build);
-arrow([[872,640],[900,640],[900,320],[938,320]],C.build);
-arrow([[1025,332],[1025,478]],C.build); label(1025,375,"3. build",C.build);
-// reading
-arrow([[1578,455],[1482,455]],C.read); label(1532,446,"4. ask",C.read);
-arrow([[1482,540],[1578,540]],C.read); label(1532,560,"results",C.read);
-arrow([[1268,500],[1122,500]],C.read); label(1190,492,"query",C.read);
-arrow([[1122,555],[1268,555]],C.read); label(1185,575,"rows",C.read);
-arrow([[1268,440],[1140,440],[1140,425],[800,425],[800,402]],C.read);
-arrow([[800,425],[800,618]],C.read); label(800,500,"member page also",C.read); label(800,518,"reads history",C.read);
-arrow([[1578,265],[1482,250]],C.read); label(1532,238,"lookup",C.read);
-// updating
-arrow([[1640,592],[1640,655],[1482,655]],C.write); label(1600,675,"5. record call",C.write);
-arrow([[1268,665],[872,665]],C.write); label(1060,657,"save call result",C.write);
-arrow([[872,690],[1060,690],[1060,582]],C.write); label(980,710,"rebuild this member",C.write);
+row(260,C.read,"2. Showing it on the screen",[
+  [0,...golden],[2,"#fff3bf","API","checks your login","picks your data only"],
+  [4,"#d3f9d8","Dashboard","call list, search,","member page"]],
+  [[0,"rows",2],[2,"results",4]]);
+
+row(460,C.write,"3. A care manager records a call",[
+  [0,"#d3f9d8","Dashboard","care manager","saves the result"],
+  [1,"#fff3bf","API","checks your login"],
+  [2,"#ffe8cc","outreach_outcome","call results"],
+  [3,...rules],[4,...golden]],
+  [[0,"send"],[1,"save"],[2,"read"],[3,"update"]]);
 </script>
 </body>
 </html>
