@@ -11,7 +11,14 @@ from app import admin_tables, db, logs
 from app.api import router
 
 logs.setup()
-app = FastAPI(title="caregap")
+DESCRIPTION = """
+Merges member exports and a claims feed into one record per member, and serves a consent-aware call list.
+
+**Keys:** press **Authorize** and paste an API key. In the public demo most calls work without one.
+The data is made up.
+"""
+
+app = FastAPI(title="caregap API", version="1.0.0", description=DESCRIPTION)
 app.include_router(router)
 app.include_router(admin_tables.router)
 
@@ -44,12 +51,12 @@ async def invalid_request(request: Request, exc: RequestValidationError):
     return JSONResponse({"detail": [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]}, 422)
 
 
-@app.get("/health")
+@app.get("/health", tags=["Health"], summary="Is the service up")
 def health():
     return {"status": "ok"}
 
 
-@app.get("/ready")
+@app.get("/ready", tags=["Health"], summary="Can it reach the database")
 def ready():
     if db.ping():
         return {"status": "ready"}

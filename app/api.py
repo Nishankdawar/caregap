@@ -39,12 +39,16 @@ def _page(session, filters, order, body) -> MemberList:
     return MemberList(total=total, items=[member_out(r) for r in rows])
 
 
-@router.get("/me")
+@router.get("/me",
+              tags=["Login"], summary="Who am I",
+              description="Returns your name and role. With the public demo on, no key is needed.")
 def me(user: User = Depends(current_user)):
     return {"name": user.name, "role": user.role, "demo": user.demo}
 
 
-@router.get("/care-managers")
+@router.get("/care-managers",
+              tags=["Members"], summary="List care managers",
+              description="Names used to filter the call list and search.")
 def care_managers(user: User = Depends(staff)) -> list[str]:
     with tenant_session(user.tenant_id) as session:
         return list(session.scalars(select(G.care_manager).where(
@@ -52,7 +56,9 @@ def care_managers(user: User = Depends(staff)) -> list[str]:
             .distinct().order_by(G.care_manager)))
 
 
-@router.post("/members/search", response_model=MemberList)
+@router.post("/members/search", response_model=MemberList,
+              tags=["Members"], summary="Search members",
+              description="Everyone in your organisation, sorted by name. Search by name or member ID, and filter by care manager, pending check or risk tier. POST keeps personal details out of web addresses.")
 def search(body: SearchIn, user: User = Depends(current_user)):
     """POST so that names and member IDs never appear in a URL."""
     filters = [G.tenant_id == user.tenant_id]
@@ -68,7 +74,9 @@ def search(body: SearchIn, user: User = Depends(current_user)):
         return _page(session, filters, [G.last_name, G.first_name, G.mbr_id], body)
 
 
-@router.post("/worklist", response_model=MemberList)
+@router.post("/worklist", response_model=MemberList,
+              tags=["Call list"], summary="Who to call next",
+              description="Only members we may contact with a check pending. Order: not recently reached, then higher risk, more pending checks, longest since last contact.")
 def worklist(body: WorklistIn, user: User = Depends(staff)):
     recent = func.coalesce(G.last_reached_at > recent_cutoff(), False)
     filters = [G.tenant_id == user.tenant_id, G.in_worklist.is_(True)]
@@ -86,7 +94,9 @@ def worklist(body: WorklistIn, user: User = Depends(staff)):
         return _page(session, filters, order, body)
 
 
-@router.get("/members/{member_id}", response_model=MemberDetail)
+@router.get("/members/{member_id}", response_model=MemberDetail,
+              tags=["Members"], summary="Member by ID",
+              description="One member with claims and call results. member_id is the internal id returned by search or the call list.")
 def member_detail(member_id: uuid.UUID, user: User = Depends(current_user)):
     with tenant_session(user.tenant_id) as session:
         row = _member(session, user, member_id)
@@ -101,7 +111,9 @@ def member_detail(member_id: uuid.UUID, user: User = Depends(current_user)):
                             outcomes=[OutcomeOut.model_validate(o) for o in outcomes])
 
 
-@router.post("/members/{member_id}/outcomes", status_code=201, response_model=OutcomeOut)
+@router.post("/members/{member_id}/outcomes", status_code=201, response_model=OutcomeOut,
+              tags=["Call list"], summary="Record a call result",
+              description="Saved permanently and applied at once. asked_not_to_call removes the member from the call list for good. Send an Idempotency-Key header so a retry is not saved twice.")
 def record_outcome(member_id: uuid.UUID, body: OutcomeIn, user: User = Depends(staff),
                    idempotency_key: str | None = Header(None, max_length=100)):
     now = datetime.now(timezone.utc)
@@ -128,7 +140,9 @@ def record_outcome(member_id: uuid.UUID, body: OutcomeIn, user: User = Depends(s
         return OutcomeOut.model_validate(outcome)
 
 
-@router.post("/admin/ingest")
+@router.post("/admin/ingest",
+              tags=["Admin"], summary="Load data now",
+              description="Admin key only. Loading also runs automatically every hour. Loading the same data again changes nothing.")
 def ingest(user: User = Depends(require("admin"))):
     try:
         run_id = pipeline.run(user.tenant_id, configured_source())
@@ -141,7 +155,9 @@ def ingest(user: User = Depends(require("admin"))):
     return {"run_id": run_id, "status": "done"}
 
 
-@router.get("/admin/status")
+@router.get("/admin/status",
+              tags=["Admin"], summary="Status",
+              description="Counts and recent data loads. No member details.")
 def status(user: User = Depends(staff)):
     """Counts only, no member details."""
     mine = G.tenant_id == user.tenant_id

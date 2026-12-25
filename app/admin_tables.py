@@ -35,12 +35,16 @@ def viewer(user: User = Depends(current_user)) -> User:
     return user
 
 
-@router.get("")
+@router.get("",
+              tags=["Admin"], summary="List tables",
+              description="Admin key, or open in the public demo.")
 def names(user: User = Depends(viewer)) -> list[str]:
     return list(TABLES)
 
 
-@router.get("/{name}")
+@router.get("/{name}",
+              tags=["Admin"], summary="View one table",
+              description="Read-only rows of one table for your organisation. Secret key hashes are never returned.")
 def rows(name: str, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
          user: User = Depends(viewer)):
     if name not in TABLES:

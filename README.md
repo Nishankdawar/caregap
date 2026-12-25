@@ -41,6 +41,8 @@ The **Admin view** tab shows every table, read-only, for your own tenant (`GET /
 
 ## API
 
+**Swagger page:** https://caregap.3-7-232-173.sslip.io/docs (try the calls in the browser). The same spec is saved in [`docs/openapi.json`](docs/openapi.json); refresh it with `python -m app.export_openapi`.
+
 | Call | Does | Who |
 |---|---|---|
 | `GET /health`, `GET /ready` | is it up, can it reach the database | anyone |
@@ -97,7 +99,11 @@ The target holds up to about 100 requests per second here. Beyond that it needs 
 
 ## AI-usage note
 
-Claude Code was used to inspect the data, discuss design, write code, tests and documents, and deploy. **Rejected:** it proposed a separate history table for golden records. I asked whether the source tables already held that history; they did, so it was dropped. **My part:** the requirements and technology choices, decisions on blank consent, permissions, call rules and the screen, and the server and repository.
+**Tools:** Claude Code (Claude Sonnet 5.6) inspected the data, proposed the design, wrote the code, tests and documents, and deployed the service.
+
+**Output I rejected:** for scaling, the AI planned around a bulk file and a "changed since" feed from the vendor. I noticed that the brief gives only two endpoints, so neither exists. The design was redone around those endpoints.
+
+**What I did myself:** set the requirements and technology choices; provided the server and repository; decided the consent, permission, call-result and refresh rules; chose database-first ingestion with PostgreSQL as the queue; and reviewed the running screen and diagrams, asking for fixes where they were unclear.
 
 ## Assumptions
 
