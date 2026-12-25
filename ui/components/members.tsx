@@ -60,6 +60,20 @@ export function Members({ mode, onOpen, version }:
         )}
         <span className="ml-auto text-sm text-muted-foreground">{list.total} members</span>
       </div>
+      {mode === "worklist" ? (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          <b>How this list is sorted (who to call first):</b>
+          <ol className="ml-5 list-decimal">
+            <li>Members reached by phone in the last 7 days go to the bottom.</li>
+            <li>Then higher risk first (4 is highest).</li>
+            <li>Same risk: more pending checks first.</li>
+            <li>Still equal: longest since last contact first (never contacted comes first).</li>
+          </ol>
+          Not on this list: people with nothing pending, and people we must not call (died, opted out, or no consent recorded).
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Sorted by last name, then first name. Includes everyone.</p>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Table>
         <TableHeader>
