@@ -1,10 +1,44 @@
-from fastapi import FastAPI
+import time
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import db, logs
+from app.api import router
 
 logs.setup()
 app = FastAPI(title="caregap")
+app.include_router(router)
+
+
+@app.middleware("http")
+async def request_log(request: Request, call_next):
+    started, request_id = time.perf_counter(), uuid.uuid4().hex[:12]
+    error_type = None
+    try:
+        response = await call_next(request)
+    except Exception as exc:  # never log the message: database errors can quote row values
+        error_type = type(exc).__name__
+        response = JSONResponse({"detail": "Internal error", "request_id": request_id}, 500)
+    route = request.scope.get("route")
+    extra = {"request_id": request_id, "method": request.method, "status": response.status_code,
+             "route": getattr(route, "path", "unmatched"),  # the template, never the real path
+             "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+             "tenant_id": getattr(request.state, "tenant_id", None)}
+    if error_type:
+        extra["error_type"] = error_type
+    logs.log.info("request", extra=extra)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    # The default reply echoes the input, which may hold PHI.
+    return JSONResponse({"detail": [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]}, 422)
 
 
 @app.get("/health")

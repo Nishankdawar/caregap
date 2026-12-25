@@ -10,6 +10,7 @@ services:
       MIGRATION_DATABASE_URL: postgresql+psycopg://caregap:${DB_PASSWORD}@db:5432/caregap
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       DATA_DIR: /data
+      PUBLIC_DEMO_TENANT: ${PUBLIC_DEMO_TENANT:-}
     volumes:
       - ./data:/data:ro
     depends_on:
