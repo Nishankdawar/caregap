@@ -34,7 +34,7 @@
 <h2>Flow 1: loading data</h2>
 <div class="wrap"><svg id="f1" viewBox="0 17 1300 190" role="img" aria-label="Flow 1: loading data"></svg></div>
 <ul>
-  <li>Nobody presses a button. A separate program, the <b>worker</b>, loads the data when it starts and then every 15 minutes.</li>
+  <li>Nobody presses a button. A separate program, the <b>worker</b>, loads the data when it starts and then every hour.</li>
   <li>It reads the recent claims first, then the member pages one by one.</li>
   <li>Each page is saved in one <b>transaction</b>, which means: either everything for that page is saved, or nothing is.</li>
   <li>Only one load can run at a time for one organisation.</li>
@@ -137,7 +137,7 @@ arrow([[280,195],[368,240]],C.load); arrow([[280,375],[368,345]],C.load); label(
 arrow([[592,235],[688,190]],C.load); arrow([[592,330],[688,360]],C.load); label(635,265,"2. save",C.load);
 arrow([[520,392],[520,800],[688,800]],C.load); label(590,792,"checkpoint",C.load);
 arrow([[440,392],[440,875],[1015,875],[1015,842]],C.load); label(720,880,"bad record",C.load);
-node(370,30,220,80,"#fff3bf","Timer","at start, then every 15 min");
+node(370,30,220,80,"#fff3bf","Timer","at start, then every hour");
 arrow([[480,112],[480,198]],C.load); label(480,150,"starts",C.load);
 // building
 arrow([[872,190],[938,250]],C.build); arrow([[872,360],[938,300]],C.build);
@@ -172,7 +172,7 @@ const blue="#e7f5ff", ok="#d3f9d8";
 
 svg=document.getElementById("f1");
 row(65,C.load,"1. Loading: automatic, by a background worker",[
-  [0,"#fff3bf","Timer","at start, then","every 15 minutes"],
+  [0,"#fff3bf","Timer","at start, then","every hour"],
   [1,"#a5d8ff","Worker","separate container","one load at a time","per organisation"],
   [2,"#d0ebff","Vendor data","1st: recent claims","2nd: member pages","1, 2, 3, 4, 5"],
   [3,"#ffec99","One transaction","save rows as sent","rebuild members","mark step done"],
@@ -210,7 +210,7 @@ node(X[0],760,W,H,"#b2f2bb","golden_member","+ claim and call","history, + inges
 node(X[1],760,W,H,"#fff3bf","API","login → organisation","and role");
 arrow([[223,820],[281,820]],C.read); label(252,808,"rows",C.read);
 node(815,728,465,56,ok,"Screen: members","call list, search, member page");
-node(815,792,465,56,ok,"Screen: last load","done or failed, when, records read, every 15 min");
+node(815,792,465,56,ok,"Screen: last load","done or failed, when, records read, every hour");
 node(815,856,465,56,"#eebefa","AI agents","look up one member");
 arrow([[488,820],[811,820]],C.read);
 arrow([[488,820],[650,820],[650,756],[811,756]],C.read);

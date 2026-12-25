@@ -12,7 +12,7 @@ services:
       DATA_DIR: /data
       PUBLIC_DEMO_TENANT: ${PUBLIC_DEMO_TENANT:-}
       INGEST_TENANTS: ${INGEST_TENANTS:-}
-      INGEST_INTERVAL_MINUTES: ${INGEST_INTERVAL_MINUTES:-15}
+      INGEST_INTERVAL_MINUTES: ${INGEST_INTERVAL_MINUTES:-60}
     volumes:
       - ./data:/data:ro
     depends_on:
@@ -29,7 +29,7 @@ services:
       DATABASE_URL: postgresql+psycopg://caregap_app:${APP_DB_PASSWORD}@db:5432/caregap
       DATA_DIR: /data
       INGEST_TENANTS: ${INGEST_TENANTS:-}
-      INGEST_INTERVAL_MINUTES: ${INGEST_INTERVAL_MINUTES:-15}
+      INGEST_INTERVAL_MINUTES: ${INGEST_INTERVAL_MINUTES:-60}
       VENDOR_API_URL: ${VENDOR_API_URL:-}
       VENDOR_API_TOKEN: ${VENDOR_API_TOKEN:-}
     volumes:
