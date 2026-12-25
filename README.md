@@ -44,7 +44,7 @@ The **Admin view** tab shows every table, read-only, for your own tenant (`GET /
 | `GET /health`, `GET /ready` | is it up, can it reach the database | anyone |
 | `GET /members/{id}` | one member with claims and call results | all roles |
 | `POST /members/search` | by name, member ID, care manager, gap, risk tier | all roles |
-| `POST /worklist` | call list, optionally per care manager | care manager, admin |
+| `POST /worklist` | call list, optionally per care manager or searched by name or ID | care manager, admin |
 | `POST /members/{id}/outcomes` | record a call result (`Idempotency-Key` header supported) | care manager, admin |
 | `POST /admin/ingest`, `GET /admin/status` | load data, see counts and runs | admin (status: also care manager) |
 

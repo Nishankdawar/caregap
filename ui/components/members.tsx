@@ -25,7 +25,7 @@ export function Members({ mode, onOpen, version }:
   const load = useCallback(() => {
     const common = { limit: SIZE, offset, care_manager: manager || null, gap: gap || null };
     const request = mode === "worklist"
-      ? api<List>("/worklist", { ...common, recently_called: recent })
+      ? api<List>("/worklist", { ...common, text: text || null, recently_called: recent })
       : api<List>("/members/search", { ...common, text: text || null });
     request.then((data) => { setList(data); setError(""); }).catch((e) => setError(e.message));
   }, [mode, offset, manager, gap, recent, text]);
@@ -39,9 +39,8 @@ export function Members({ mode, onOpen, version }:
   return (
     <Card className="gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        {mode === "search" && (
-          <Input className="w-64" placeholder="Name or member ID" value={text} onChange={change(setText)} />
-        )}
+        <Input className="w-64" type="search" aria-label="Search members" placeholder="🔍 Search name or member ID"
+          value={text} onChange={change(setText)} />
         <select className={selectClass} aria-label="Care manager" value={manager} onChange={change(setManager)}>
           <option value="">All care managers</option>
           {managers.map((name) => <option key={name}>{name}</option>)}

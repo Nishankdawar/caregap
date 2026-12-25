@@ -24,6 +24,7 @@ class SearchIn(Page):
 
 
 class WorklistIn(Page):
+    text: str | None = Field(None, max_length=100, description="member ID or name")
     care_manager: str | None = Field(None, max_length=100)
     gap: Measure | None = None
     recently_called: Literal["all", "only", "exclude"] = "all"

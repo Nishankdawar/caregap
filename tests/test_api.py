@@ -129,3 +129,9 @@ def test_table_view_is_admin_or_demo_only_and_tenant_scoped(client, make_tenant,
     assert client.get("/admin/tables/tenant").json()["total"] == 1
     assert client.get("/admin/tables/pg_user").status_code == 404
     assert client.post("/admin/tables/claim").status_code == 405
+
+
+def test_search_inside_the_worklist_keeps_consent(client, make_tenant, files):
+    _, keys = load(make_tenant, files, [member("A", first_name="Zed"),
+                                        member("B", first_name="Zed", outreach_opt_out="Y")])
+    assert ids(worklist(client, keys, text="zed")) == ["A"]

@@ -26,6 +26,12 @@ def _member(session, user: User, member_id: uuid.UUID) -> G:
     return row
 
 
+def _matches(text: str):
+    term = text.strip()
+    return or_(G.mbr_id == term.upper(),
+               func.concat(G.first_name, " ", G.last_name).icontains(term, autoescape=True))
+
+
 def _page(session, filters, order, body) -> MemberList:
     total = session.scalar(select(func.count()).select_from(G).where(*filters))
     rows = session.scalars(select(G).where(*filters).order_by(*order)
@@ -51,9 +57,7 @@ def search(body: SearchIn, user: User = Depends(current_user)):
     """POST so that names and member IDs never appear in a URL."""
     filters = [G.tenant_id == user.tenant_id]
     if body.text:
-        term = body.text.strip()
-        filters.append(or_(G.mbr_id == term.upper(),
-                           func.concat(G.first_name, " ", G.last_name).icontains(term, autoescape=True)))
+        filters.append(_matches(body.text))
     if body.care_manager:
         filters.append(G.care_manager == body.care_manager)
     if body.gap:
@@ -68,6 +72,8 @@ def search(body: SearchIn, user: User = Depends(current_user)):
 def worklist(body: WorklistIn, user: User = Depends(staff)):
     recent = func.coalesce(G.last_reached_at > recent_cutoff(), False)
     filters = [G.tenant_id == user.tenant_id, G.in_worklist.is_(True)]
+    if body.text:
+        filters.append(_matches(body.text))
     if body.care_manager:
         filters.append(G.care_manager == body.care_manager)
     if body.gap:

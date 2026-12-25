@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, Me, setKey } from "@/lib/api";
 
-const TABS = [["worklist", "Call list"], ["search", "All members"], ["status", "Status"], ["admin", "Admin view"]] as const;
+const TABS = [["worklist", "Call list"], ["search", "Search all members"], ["status", "Status"], ["admin", "Admin view"]] as const;
 
 // Only rendered for staff, so agent keys never ask for status.
 function StatusArea({ full }: { full: boolean }) {
