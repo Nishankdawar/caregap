@@ -3,6 +3,7 @@
 Pure functions: the result depends only on the rows, not on the order they arrived in.
 """
 import json
+import re
 from datetime import date, datetime, timezone
 
 from app.rules import cbp, col_e
@@ -19,6 +20,11 @@ def parse_time(value: str | None) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def bad_phone(phone: str | None) -> bool:
+    digits = re.sub(r"\D", "", phone or "")
+    return len(digits) not in (10, 11) or set(digits) == {"0"}
 
 
 def _merge_snapshot(rows: list[dict]) -> dict:
@@ -83,7 +89,7 @@ def build(source_rows: list[dict], claims: list[dict], outcomes: list[dict],
         "deceased_date": date.fromisoformat(deceased) if deceased else None,
         "last_contact_at": last_at, "last_contact_outcome": last_outcome or None,
         "last_reached_at": reached,
-        "phone_warning": phone in (None, "", "000-000-0000") or last_outcome == "wrong_number",
+        "phone_warning": bad_phone(phone) or last_outcome == "wrong_number",
         "in_worklist": state == ALLOWED and open_count > 0,
         "snapshot_date": snapshot_date,
     }

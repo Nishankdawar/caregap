@@ -24,6 +24,7 @@ def main() -> None:
     ingest = sub.add_parser("ingest")
     ingest.add_argument("tenant")
     ingest.add_argument("--dir", default=config.DATA_DIR)
+    sub.add_parser("rebuild").add_argument("tenant")
     args = parser.parse_args()
 
     if args.command == "ingest":
@@ -31,6 +32,16 @@ def main() -> None:
         from app.ingest.sources import FileSource
         logs.setup()
         print("run", pipeline.run(args.tenant, FileSource(args.dir)), "done")
+        return
+    if args.command == "rebuild":
+        from app import store
+        from app.db import tenant_session
+        from app.models import GoldenMember
+        with tenant_session(args.tenant) as session:
+            ids = session.scalars(select(GoldenMember.mbr_id).order_by(GoldenMember.mbr_id)).all()
+            for mbr_id in ids:
+                store.rebuild(session, args.tenant, mbr_id)
+        print("rebuilt", len(ids))
         return
     # Creating tenants and users needs the owner role; the app role can only read them.
     with Session(create_engine(os.environ["MIGRATION_DATABASE_URL"])) as session, session.begin():

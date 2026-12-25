@@ -6,6 +6,8 @@ A backend that merges member exports and a claims feed into one record per membe
 
 The demo shows one tenant and can record call results. Loading data and the second tenant need an API key.
 
+**Screen:** the live address opens the call list, member search, member page with call results, and a status view. Source is in `ui/` (Next.js, TypeScript, Tailwind, shadcn/ui), built to static files and served by the API.
+
 ## How to run
 
 ```bash
@@ -58,7 +60,7 @@ The target holds up to about 100 requests per second here. Beyond that it needs 
 
 - `outreach_opt_out` is written seven ways (`Y`, `yes`, `1`, `N`, `no`, `0`, blank). 23 of 112 are blank.
 - `last_contact_at` mixes UTC and local offsets. 15 members have never been contacted. 2 contacts are dated after the snapshot.
-- 23 last outcomes are `wrong_number`, one phone is `000-000-0000`, and several members share numbers.
+- 23 last outcomes are `wrong_number`. 5 phone values are unusable (all zeros, cut off, 7 digits, `N/A`, blank) and are flagged. Several members share numbers.
 - No blood pressure readings or procedure codes, so measures cannot be calculated from clinical values.
 - All 4 `closes_gap` claims are dated after the snapshot, so the member list still shows those gaps open.
 - No deceased members in these files (the rule is tested with made-up records).
@@ -142,7 +144,7 @@ Any other `outreach_opt_out` value is treated like blank.
 
 ## Screen (UI)
 
-We build the main service (backend) first, then a basic screen. The task says a call-list screen is not needed, so this is extra.
+We built the main service (backend) first, then a basic screen. The task says a call-list screen is not needed, so this is extra.
 
 ## What we cut
 

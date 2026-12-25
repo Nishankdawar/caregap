@@ -65,3 +65,9 @@ def test_latest_contact_compares_instants_across_offsets():
                    outcomes=[{"contacted_at": datetime(2026, 10, 2, 20, 0, tzinfo=timezone.utc),
                               "outcome": "voicemail"}])
     assert result["last_contact_outcome"] == "reached"
+
+
+def test_unusable_phone_numbers_are_flagged():
+    for phone in ["", "N/A", "5550100", "(816) 555-01", "000-000-0000", None]:
+        assert build([row(phone=phone)])["phone_warning"], phone
+    assert not build([row(phone="(816) 555-0100")])["phone_warning"]

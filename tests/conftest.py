@@ -7,6 +7,7 @@ import uuid
 os.environ.setdefault("MIGRATION_DATABASE_URL",
                       "postgresql+psycopg://caregap:test@localhost:5433/caregap")
 os.environ.setdefault("APP_DB_PASSWORD", "app")
+os.environ["PUBLIC_DEMO_TENANT"] = ""  # tests turn the demo on themselves
 
 import pytest
 from alembic import command
