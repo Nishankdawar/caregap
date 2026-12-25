@@ -7,12 +7,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import db, logs
+from app import admin_tables, db, logs
 from app.api import router
 
 logs.setup()
 app = FastAPI(title="caregap")
 app.include_router(router)
+app.include_router(admin_tables.router)
 
 
 @app.middleware("http")

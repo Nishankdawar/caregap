@@ -114,3 +114,18 @@ def test_logs_and_errors_carry_no_phi(client, make_tenant, files, capsys):
     joined = "\n".join(lines)
     assert lines and "Zelda" not in joined and "SECRET-ID" not in joined and item["id"] not in joined
     assert "Zelda" not in bad.text
+
+
+def test_table_view_is_admin_or_demo_only_and_tenant_scoped(client, make_tenant, files, monkeypatch):
+    demo, keys = load(make_tenant, files, [member("MINE")])
+    load(make_tenant, files, [member("THEIRS")])
+    assert client.get("/admin/tables/claim").status_code == 401
+    for role, status in (("care_manager", 403), ("agent", 403), ("admin", 200)):
+        assert client.get("/admin/tables/golden_member", headers=keys[role]).status_code == status
+    monkeypatch.setattr(config, "PUBLIC_DEMO_TENANT", demo)
+    for name in client.get("/admin/tables").json():
+        body = client.get(f"/admin/tables/{name}").text
+        assert "THEIRS" not in body and "api_key_hash" not in body, name
+    assert client.get("/admin/tables/tenant").json()["total"] == 1
+    assert client.get("/admin/tables/pg_user").status_code == 404
+    assert client.post("/admin/tables/claim").status_code == 405

@@ -10,7 +10,7 @@ const OUTCOMES = ["reached", "voicemail", "no_answer", "wrong_number", "asked_no
 export function MemberDetail({ id, canRecord, onBack, onChange }:
   { id: string; canRecord: boolean; onBack: () => void; onChange: () => void }) {
   const [member, setMember] = useState<Detail | null>(null);
-  const [outcome, setOutcome] = useState("reached");
+  const [outcome, setOutcome] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   // One key per intended save, so a retry after a network error does not record twice.
@@ -49,6 +49,22 @@ export function MemberDetail({ id, canRecord, onBack, onChange }:
   return (
     <div className="grid gap-4">
       <Button variant="outline" className="w-fit" onClick={onBack}>Back to list</Button>
+      {canRecord && (
+        <Card className="gap-3 p-4">
+          <h3 className="font-medium">Update this record: what happened on the call?</h3>
+          <p className="text-sm text-muted-foreground">
+            Vendor details below cannot be edited here. Your call result is saved and updates this member.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <select className={selectClass} aria-label="Call result" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+              <option value="">Choose a result…</option>
+              {OUTCOMES.map((o) => <option key={o} value={o}>{words(o)}</option>)}
+            </select>
+            <Button onClick={save} disabled={saving || !outcome}>Save</Button>
+            <span className="text-sm text-muted-foreground" role="status">{message}</span>
+          </div>
+        </Card>
+      )}
       <Card className="gap-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-semibold">{member.first_name} {member.last_name}</h2>
@@ -62,18 +78,6 @@ export function MemberDetail({ id, canRecord, onBack, onChange }:
           <div>CBP (blood pressure) <Gap status={member.cbp_status} />{source(member.cbp_source)}</div>
         </div>
       </Card>
-      {canRecord && (
-        <Card className="gap-3 p-4">
-          <h3 className="font-medium">Record a call result</h3>
-          <div className="flex flex-wrap items-center gap-2">
-            <select className={selectClass} aria-label="Call result" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-              {OUTCOMES.map((o) => <option key={o} value={o}>{words(o)}</option>)}
-            </select>
-            <Button onClick={save} disabled={saving}>Save</Button>
-            <span className="text-sm text-muted-foreground" role="status">{message}</span>
-          </div>
-        </Card>
-      )}
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="gap-2 p-4 text-sm">
           <h3 className="font-medium">Claims</h3>

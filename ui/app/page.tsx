@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { MemberDetail } from "@/components/detail";
+import { AdminTables } from "@/components/tables";
 import { Members } from "@/components/members";
 import { AdminStatus, LastLoad, useStatus } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, Me, setKey } from "@/lib/api";
 
-const TABS = [["worklist", "Call list"], ["search", "All members"], ["status", "Status"]] as const;
+const TABS = [["worklist", "Call list"], ["search", "All members"], ["status", "Status"], ["admin", "Admin view"]] as const;
 
 // Only rendered for staff, so agent keys never ask for status.
 function StatusArea({ full }: { full: boolean }) {
@@ -58,19 +59,20 @@ export default function Home() {
         <>
           <StatusArea key={me.name} full={false} />
           <nav className="flex gap-2">
-            {TABS.map(([value, label]) => (
+            {TABS.filter(([value]) => value !== "admin" || me.demo || me.role === "admin").map(([value, label]) => (
               <Button key={value} variant={tab === value ? "default" : "outline"}
                 onClick={() => { setTab(value); setOpen(null); }}>{label}</Button>
             ))}
           </nav>
           {open && <MemberDetail id={open} canRecord onBack={() => setOpen(null)} onChange={() => setVersion((v) => v + 1)} />}
           {/* The list stays mounted so filters and page survive opening a member. */}
-          {tab !== "status" && (
+          {(tab === "worklist" || tab === "search") && (
             <div hidden={!!open}>
               <Members key={tab} mode={tab} onOpen={setOpen} version={version} />
             </div>
           )}
           {tab === "status" && <StatusArea full />}
+          {tab === "admin" && <AdminTables demo={me.demo} />}
         </>
       )}
       {me && !staff && <p className="text-sm">This key is for programs. Use the API at /docs.</p>}

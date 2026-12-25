@@ -33,6 +33,10 @@ pip install -r requirements-dev.txt && python -m pytest
 
 A separate `worker` container loads data at start and then every 15 minutes (`INGEST_TENANTS`, `INGEST_INTERVAL_MINUTES`). Each step (claims, then each member page) saves its rows, golden records and checkpoint in one transaction. If the worker dies, Docker restarts it and the unfinished run continues from the first step without a checkpoint. The screen shows the result, time and record counts of recent loads.
 
+## Admin view
+
+The **Admin view** tab shows every table, read-only, for your own tenant (`GET /admin/tables`, `GET /admin/tables/{name}`). Key hashes are never shown. It is meant for **admins only**. In the public demo it is deliberately open without sign-in; with the demo switch off, it needs an admin key. It shows raw vendor rows, including phone numbers of members who must not be called.
+
 ## API
 
 | Call | Does | Who |

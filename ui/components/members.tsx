@@ -67,6 +67,7 @@ export function Members({ mode, onOpen, version }:
             <TableHead>Member</TableHead><TableHead>Phone</TableHead><TableHead>Care manager</TableHead>
             <TableHead>Risk</TableHead><TableHead>COL-E</TableHead><TableHead>CBP</TableHead>
             <TableHead>Last contact</TableHead>{mode === "search" && <TableHead>Contact</TableHead>}
+            <TableHead className="text-right">Action</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -93,6 +94,9 @@ export function Members({ mode, onOpen, version }:
                 </div>
               </TableCell>
               {mode === "search" && <TableCell><Consent consent={m.consent} reason={m.consent_reason} /></TableCell>}
+              <TableCell className="text-right">
+                <Button size="sm" onClick={() => onOpen(m.id)}>Update</Button>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

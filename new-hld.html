@@ -30,6 +30,7 @@
   <li><b>Loading twice changes nothing:</b> a row that is already saved is ignored, and golden_member is updated only if a value changed.</li>
   <li>Every row carries its organisation (tenant). The login decides the tenant, and the database blocks all others.</li>
   <li>Personal details never appear in web addresses or logs.</li>
+  <li><b>Admin view</b> on the screen shows the tables, read-only. It is for admins only; the demo leaves it open.</li>
   <li>The data comes from the exported files today. The same worker can call the vendor's API (3 requests a second, waits on 429).</li>
 </ul>
 
