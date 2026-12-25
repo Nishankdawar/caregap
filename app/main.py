@@ -1,9 +1,11 @@
 import time
 import uuid
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import db, logs
 from app.api import router
@@ -41,11 +43,6 @@ async def invalid_request(request: Request, exc: RequestValidationError):
     return JSONResponse({"detail": [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]}, 422)
 
 
-@app.get("/", include_in_schema=False)
-def home():
-    return RedirectResponse("/docs")
-
-
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -56,3 +53,9 @@ def ready():
     if db.ping():
         return {"status": "ready"}
     return JSONResponse({"status": "database unavailable"}, status_code=503)
+
+
+# The built screen, if present. Mounted last so API routes win.
+UI_DIR = Path(__file__).resolve().parent.parent / "ui" / "out"
+if UI_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
