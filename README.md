@@ -75,19 +75,23 @@ The target holds up to about 100 requests per second here. Beyond that it needs 
 
 ## Scaling to 5M members per tenant
 
-*Design only, not built.*
+*Design only; today one job loads everything.*
 
-**Source limit first.** At 25 per page and 3 requests a second, 5M members take 200,000 pages, about 18.5 hours, however many workers run. We need a bulk file or a "changed since" feed.
+**Limit:** at 25 members per page and 3 requests a second, one full member read takes 200,000 pages, about 18.5 hours.
 
-1. **Fetch:** fetch workers store each raw page (database or object storage) as `PENDING` and put only its reference on a queue (SQS), so no PHI is queued.
-2. **Merge:** merge workers (Kubernetes pods, scaled on queue age and the target load time) save rows, rebuild golden records and mark the page `SUCCESS`, in one transaction. Then they acknowledge.
-3. **Backpressure:** workers pull at their own pace with a fixed maximum, protecting the database. The fetcher pauses when the backlog grows.
-4. **Pod dies:** the unacknowledged message returns to the queue. Checkpoints skip finished pages; repeating work changes nothing. Repeated failures go to a dead-letter queue.
-5. **Consent first:** apply opt-outs and deaths when a page is fetched, so nobody is called while their page waits.
-6. **Reads:** indexes and read replicas first; then Redis for member lookups, keyed by tenant, cleared on every change, with a short expiry.
-7. **Observability:** dashboards and alerts for queue age, pending and failed pages, last successful load, errors and p95 latency.
+- **Two jobs:** claims every hour; member pages continuously. They share one rate limiter, claims first.
+- **Save first:** each raw page is stored in PostgreSQL as `PENDING`.
+- **Queue:** that table is the queue. Worker pods take pages with row locks (`FOR UPDATE SKIP LOCKED`), rebuild golden records and mark `SUCCESS` in one transaction.
+- **Backpressure:** a fixed number of workers; fetching pauses when too many pages wait.
+- **Pod dies:** its lock is released and the page stays `PENDING` for another worker. Fetching resumes from the last checkpoint. Repeating work changes nothing. After 5 attempts a page becomes `FAILED` and raises an alert.
+- **Consent:** members who are opted out or deceased are blocked as soon as a page is saved.
+- **Move to SQS** if work arrives much faster, such as a bulk file.
+- **Reads:** indexes and read replicas; Redis for member lookups only if measurements need it, cleared on every change.
+- **Dashboards:** waiting and failed pages, oldest page age, last successful load, errors, p95 latency.
 
-**Store: PostgreSQL**, partitioned by tenant, with batched writes. It gives transactions and Row-Level Security. **It gives up** easy write scaling (one primary) and fast large analytics; reporting would go to a columnar copy. Replicas and caches can be slightly stale.
+**Store: PostgreSQL**, partitioned by tenant. It keeps transactions and Row-Level Security. **It gives up** easy write scaling (one primary) and fast large reports; replicas can lag.
+
+**Assumptions:** data is wanted hourly; with today's API only claims can meet this. The claims feed covers at least 24 hours. Member data changes at most daily.
 
 ## AI-usage note
 
