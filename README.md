@@ -75,13 +75,19 @@ The target holds up to about 100 requests per second here. Beyond that it needs 
 
 ## Scaling to 5M members per tenant
 
-At 25 per page and 3 requests a second, one full read is 200,000 pages, about 18.5 hours. So first ask the vendor for a bulk file or a "changed since" feed.
+*Design only, not built.*
 
-- **Queue:** a producer puts one job per page on a queue. Workers take jobs, save rows and acknowledge after the database commit.
-- **Backpressure:** bounded queue depth. The producer pauses when it is full or the database is slow. One shared rate limiter keeps all workers within the vendor's limit.
-- **Resume after a pod dies:** each page's rows, golden records and checkpoint commit together. An unacknowledged job is redelivered, and repeating it changes nothing. Bad records go to a dead-letter table.
-- **Store:** keep PostgreSQL, partitioned by tenant, with batched inserts and golden rebuilds, and read replicas.
-- **What it gives up:** writes scale on one primary only, replicas can lag, and very large rebuilds compete with lookups. A key-value store would scale reads further but lose the transactions and Row-Level Security relied on here.
+**Source limit first.** At 25 per page and 3 requests a second, 5M members take 200,000 pages, about 18.5 hours, however many workers run. We need a bulk file or a "changed since" feed.
+
+1. **Fetch:** fetch workers store each raw page (database or object storage) as `PENDING` and put only its reference on a queue (SQS), so no PHI is queued.
+2. **Merge:** merge workers (Kubernetes pods, scaled on queue age and the target load time) save rows, rebuild golden records and mark the page `SUCCESS`, in one transaction. Then they acknowledge.
+3. **Backpressure:** workers pull at their own pace with a fixed maximum, protecting the database. The fetcher pauses when the backlog grows.
+4. **Pod dies:** the unacknowledged message returns to the queue. Checkpoints skip finished pages; repeating work changes nothing. Repeated failures go to a dead-letter queue.
+5. **Consent first:** apply opt-outs and deaths when a page is fetched, so nobody is called while their page waits.
+6. **Reads:** indexes and read replicas first; then Redis for member lookups, keyed by tenant, cleared on every change, with a short expiry.
+7. **Observability:** dashboards and alerts for queue age, pending and failed pages, last successful load, errors and p95 latency.
+
+**Store: PostgreSQL**, partitioned by tenant, with batched writes. It gives transactions and Row-Level Security. **It gives up** easy write scaling (one primary) and fast large analytics; reporting would go to a columnar copy. Replicas and caches can be slightly stale.
 
 ## AI-usage note
 
