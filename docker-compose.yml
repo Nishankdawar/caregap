@@ -11,12 +11,32 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       DATA_DIR: /data
       PUBLIC_DEMO_TENANT: ${PUBLIC_DEMO_TENANT:-}
+      INGEST_TENANTS: ${INGEST_TENANTS:-}
+      INGEST_INTERVAL_MINUTES: ${INGEST_INTERVAL_MINUTES:-15}
     volumes:
       - ./data:/data:ro
     depends_on:
       db:
         condition: service_healthy
     mem_limit: 256m
+
+  # Loads data on a timer. If it dies, Docker restarts it and the unfinished run continues.
+  worker:
+    image: ${IMAGE:-caregap:local}
+    restart: unless-stopped
+    command: python -m app.worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://caregap_app:${APP_DB_PASSWORD}@db:5432/caregap
+      DATA_DIR: /data
+      INGEST_TENANTS: ${INGEST_TENANTS:-}
+      INGEST_INTERVAL_MINUTES: ${INGEST_INTERVAL_MINUTES:-15}
+      VENDOR_API_URL: ${VENDOR_API_URL:-}
+      VENDOR_API_TOKEN: ${VENDOR_API_TOKEN:-}
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      - app
+    mem_limit: 160m
 
   db:
     image: postgres:16-alpine

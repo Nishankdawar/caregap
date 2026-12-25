@@ -2,6 +2,7 @@ import httpx
 import pytest
 from sqlalchemy import text
 
+from app import config, worker
 from app.db import tenant_session
 from app.ingest import pipeline
 from app.ingest.sources import FileSource, HttpSource
@@ -87,3 +88,31 @@ def test_http_source_waits_on_429():
                           transport=httpx.MockTransport(lambda request: answers.pop(0)))
     assert HttpSource("", "", client=client, sleep=waits.append, min_interval=0).claims() == {"data": []}
     assert 7.0 in waits
+
+
+def test_worker_loads_each_tenant_and_survives_one_failure(make_tenant, files, monkeypatch):
+    tenant_id, _ = make_tenant()
+    monkeypatch.setattr(config, "DATA_DIR", files([[member("M1")]]))
+    assert worker.run_once(["no-such-tenant", tenant_id]) is False
+    assert dump(tenant_id)[1][2] == 1
+
+
+def test_run_left_running_by_a_killed_worker_is_resumed(make_tenant, files):
+    tenant_id, _ = make_tenant()
+    directory = files([[member("M1")], [member("M2")]])
+
+    class Killed(BaseException):  # like a killed process: no clean-up runs
+        pass
+
+    class Source(FileSource):
+        def members_page(self, page):
+            if page == 2:
+                raise Killed
+            return super().members_page(page)
+
+    with pytest.raises(Killed):
+        pipeline.run(tenant_id, Source(directory))
+    pipeline.run(tenant_id, FileSource(directory))
+    with tenant_session(tenant_id) as session:
+        assert session.execute(text("select status from ingest_run")).scalars().all() == ["done"]
+    assert dump(tenant_id)[1][2] == 2

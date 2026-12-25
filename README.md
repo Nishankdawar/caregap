@@ -29,6 +29,10 @@ docker run -d -e POSTGRES_USER=caregap -e POSTGRES_PASSWORD=test -e POSTGRES_DB=
 pip install -r requirements-dev.txt && python -m pytest
 ```
 
+## Automatic loading
+
+A separate `worker` container loads data at start and then every 15 minutes (`INGEST_TENANTS`, `INGEST_INTERVAL_MINUTES`). Each step (claims, then each member page) saves its rows, golden records and checkpoint in one transaction. If the worker dies, Docker restarts it and the unfinished run continues from the first step without a checkpoint. The screen shows the result, time and record counts of recent loads.
+
 ## API
 
 | Call | Does | Who |

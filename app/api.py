@@ -9,7 +9,7 @@ from app import config, store
 from app.auth import User, current_user, require
 from app.db import tenant_session
 from app.ingest import pipeline
-from app.ingest.sources import FileSource
+from app.ingest.sources import configured_source
 from app.models import (Claim, GoldenMember as G, IngestReject, IngestRun, OutreachOutcome)
 from app.schemas import (ClaimOut, MemberDetail, MemberList, OutcomeIn, OutcomeOut, SearchIn,
                          WorklistIn, member_out, recent_cutoff)
@@ -125,7 +125,7 @@ def record_outcome(member_id: uuid.UUID, body: OutcomeIn, user: User = Depends(s
 @router.post("/admin/ingest")
 def ingest(user: User = Depends(require("admin"))):
     try:
-        run_id = pipeline.run(user.tenant_id, FileSource(config.DATA_DIR))
+        run_id = pipeline.run(user.tenant_id, configured_source())
     except pipeline.AlreadyRunning:
         raise HTTPException(409, "Ingestion is already running")
     except pipeline.SnapshotChanged:
@@ -145,6 +145,8 @@ def status(user: User = Depends(staff)):
         runs = session.scalars(select(IngestRun).where(IngestRun.tenant_id == user.tenant_id)
                                .order_by(IngestRun.id.desc()).limit(5))
         return {
+            "load_every_minutes": (config.INGEST_INTERVAL_MINUTES
+                                   if user.tenant_id in config.INGEST_TENANTS else None),
             "members": count(), "in_worklist": count(G.in_worklist.is_(True)),
             "consent_needs_review": count(G.consent == "unknown"),
             "contact_blocked": count(G.consent == "blocked"),

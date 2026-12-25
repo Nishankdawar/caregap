@@ -12,9 +12,11 @@ export type Detail = Member & {
 };
 export type List = { total: number; items: Member[] };
 export type Me = { name: string; role: string; demo: boolean };
-export type Status = Record<string, number> & {
-  recent_runs: { id: number; status: string; snapshot_date: string | null; started_at: string }[];
+export type Run = {
+  id: number; status: string; snapshot_date: string | null; started_at: string;
+  finished_at: string | null; stats: Record<string, number>; error_type: string | null;
 };
+export type Status = Record<string, number> & { load_every_minutes: number | null; recent_runs: Run[] };
 
 // The key lives only for this browser tab. It is never put in a URL.
 export const getKey = () => sessionStorage.getItem("key") ?? "";

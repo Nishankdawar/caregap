@@ -10,5 +10,11 @@ DATABASE_URL = env("DATABASE_URL", "postgresql+psycopg://caregap_app:app@localho
 DATA_DIR = env("DATA_DIR", "data")
 MEASURE_YEAR = int(env("MEASURE_YEAR", "2026"))
 RECENT_CALL_DAYS = int(env("RECENT_CALL_DAYS", "7"))
+# The background worker loads these tenants on this timer.
+INGEST_TENANTS = [t for t in env("INGEST_TENANTS").split(",") if t]
+INGEST_INTERVAL_MINUTES = int(env("INGEST_INTERVAL_MINUTES", "15"))
+# Leave empty to read the exported files from DATA_DIR.
+VENDOR_API_URL = env("VENDOR_API_URL")
+VENDOR_API_TOKEN = env("VENDOR_API_TOKEN")
 # Set only for synthetic data: requests without a key act as a demo user of this tenant.
 PUBLIC_DEMO_TENANT = env("PUBLIC_DEMO_TENANT")

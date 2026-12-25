@@ -2,12 +2,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { MemberDetail } from "@/components/detail";
 import { Members } from "@/components/members";
-import { AdminStatus } from "@/components/status";
+import { AdminStatus, LastLoad, useStatus } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, Me, setKey } from "@/lib/api";
 
 const TABS = [["worklist", "Call list"], ["search", "All members"], ["status", "Status"]] as const;
+
+// Only rendered for staff, so agent keys never ask for status.
+function StatusArea({ full }: { full: boolean }) {
+  const status = useStatus();
+  return full ? <AdminStatus status={status} /> : <LastLoad status={status} />;
+}
 
 export default function Home() {
   const [me, setMe] = useState<Me | null>(null);
@@ -50,6 +56,7 @@ export default function Home() {
       {error && <p className="text-sm text-destructive">{error}</p>}
       {staff && (
         <>
+          <StatusArea key={me.name} full={false} />
           <nav className="flex gap-2">
             {TABS.map(([value, label]) => (
               <Button key={value} variant={tab === value ? "default" : "outline"}
@@ -63,7 +70,7 @@ export default function Home() {
               <Members key={tab} mode={tab} onOpen={setOpen} version={version} />
             </div>
           )}
-          {tab === "status" && <AdminStatus canLoad={me.role === "admin"} />}
+          {tab === "status" && <StatusArea full />}
         </>
       )}
       {me && !staff && <p className="text-sm">This key is for programs. Use the API at /docs.</p>}

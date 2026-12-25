@@ -5,6 +5,8 @@ from pathlib import Path
 
 import httpx
 
+from app import config
+
 
 class FileSource:
     def __init__(self, directory: str):
@@ -54,3 +56,9 @@ class HttpSource:
 
     def claims(self) -> dict:
         return self._get("claims/recent")
+
+
+def configured_source():
+    if config.VENDOR_API_URL:
+        return HttpSource(config.VENDOR_API_URL.rstrip("/") + "/", config.VENDOR_API_TOKEN)
+    return FileSource(config.DATA_DIR)
