@@ -1,5 +1,82 @@
 # caregap
 
+A backend that merges member exports and a claims feed into one record per member, and serves a consent-aware call list.
+
+**Live:** https://caregap.3-7-232-173.sslip.io (open demo, no sign-in, synthetic data). Try `/health`, `/ready`, `/admin/status`, or the API pages at `/docs`.
+
+The demo shows one tenant and can record call results. Loading data and the second tenant need an API key.
+
+## How to run
+
+```bash
+cp .env.example .env                 # set the two passwords
+mkdir -p data                        # copy members_page_*.json and recent_claims.json here
+docker compose up -d --build
+docker compose exec app python -m app.cli add-tenant lake-country "Lake Country"
+docker compose exec app python -m app.cli add-user lake-country Admin admin   # prints the API key
+docker compose exec app python -m app.cli ingest lake-country
+curl -X POST localhost:4287/worklist -H "X-API-Key: <key>" -H "Content-Type: application/json" -d '{}'
+```
+
+Set `PUBLIC_DEMO_TENANT=lake-country` in `.env` to open that tenant without a key. Use it with synthetic data only.
+
+Tests need a local Postgres:
+
+```bash
+docker run -d -e POSTGRES_USER=caregap -e POSTGRES_PASSWORD=test -e POSTGRES_DB=caregap -p 127.0.0.1:5433:5432 postgres:16-alpine
+pip install -r requirements-dev.txt && python -m pytest
+```
+
+## API
+
+| Call | Does | Who |
+|---|---|---|
+| `GET /health`, `GET /ready` | is it up, can it reach the database | anyone |
+| `GET /members/{id}` | one member with claims and call results | all roles |
+| `POST /members/search` | by name, member ID, care manager, gap, risk tier | all roles |
+| `POST /worklist` | call list, optionally per care manager | care manager, admin |
+| `POST /members/{id}/outcomes` | record a call result (`Idempotency-Key` header supported) | care manager, admin |
+| `POST /admin/ingest`, `GET /admin/status` | load data, see counts and runs | admin (status: also care manager) |
+
+`{id}` is an internal random ID, so URLs carry no member details.
+
+## Measured speed
+
+1000 requests per row against the deployed service on a shared 2-CPU server, with the load tool on the same server (`tests/load.py`).
+
+| Call | Requests at once | p95 |
+|---|---|---|
+| Member lookup | 1 | 25 ms |
+| Member lookup | 10 (about 100/s) | 155 ms |
+| Member lookup | 25 | **411 ms, misses the 200 ms target** |
+| Call list | 10 | 184 ms |
+| Call list | 25 | **541 ms, misses the target** |
+
+The target holds up to about 100 requests per second here. Beyond that it needs more CPU or more app copies.
+
+## Data issues found
+
+- `outreach_opt_out` is written seven ways (`Y`, `yes`, `1`, `N`, `no`, `0`, blank). 23 of 112 are blank.
+- `last_contact_at` mixes UTC and local offsets. 15 members have never been contacted. 2 contacts are dated after the snapshot.
+- 23 last outcomes are `wrong_number`, one phone is `000-000-0000`, and several members share numbers.
+- No blood pressure readings or procedure codes, so measures cannot be calculated from clinical values.
+- All 4 `closes_gap` claims are dated after the snapshot, so the member list still shows those gaps open.
+- No deceased members in these files (the rule is tested with made-up records).
+
+## Scaling to 5M members per tenant
+
+At 25 per page and 3 requests a second, one full read is 200,000 pages, about 18.5 hours. So first ask the vendor for a bulk file or a "changed since" feed.
+
+- **Queue:** a producer puts one job per page on a queue. Workers take jobs, save rows and acknowledge after the database commit.
+- **Backpressure:** bounded queue depth. The producer pauses when it is full or the database is slow. One shared rate limiter keeps all workers within the vendor's limit.
+- **Resume after a pod dies:** each page's rows, golden records and checkpoint commit together. An unacknowledged job is redelivered, and repeating it changes nothing. Bad records go to a dead-letter table.
+- **Store:** keep PostgreSQL, partitioned by tenant, with batched inserts and golden rebuilds, and read replicas.
+- **What it gives up:** writes scale on one primary only, replicas can lag, and very large rebuilds compete with lookups. A key-value store would scale reads further but lose the transactions and Row-Level Security relied on here.
+
+## AI-usage note
+
+Claude Code was used to inspect the data, discuss design, write code, tests and documents, and deploy. **Rejected:** it proposed a separate history table for golden records. I asked whether the source tables already held that history; they did, so it was dropped. **My part:** the requirements and technology choices, decisions on blank consent, permissions, call rules and the screen, and the server and repository.
+
 ## Assumptions
 
 - **Blank `outreach_opt_out` means do not contact.** The data notes do not say what blank means, so consent is treated as unknown and the member is left off the worklist. This affects 23 of the 112 members in the provided files. They are kept in the system and counted for consent review.
@@ -61,7 +138,7 @@ Any other `outreach_opt_out` value is treated like blank.
 - A care manager can record: **reached**, **voicemail**, **no answer**, **wrong number** or **asked not to be called**.
 - **Asked not to be called:** the person is removed from the call list at once. A newer vendor list saying they can be called does not undo this.
 - **Reached:** the person stays on the list while a check is pending, but moves below the others for 7 days, so they are not called again right away. **The 7 days is our own assumption.**
-- The screen will have a dropdown to view members who were recently called.
+- The call list can show all, only recently called, or hide them (`recently_called`).
 
 ## Screen (UI)
 
@@ -69,5 +146,7 @@ We build the main service (backend) first, then a basic screen. The task says a 
 
 ## What we cut
 
+- **Not built:** `/metrics`, a merge audit trail, API key expiry, rate limiting on our API, and a way to confirm consent for blank records.
+- **Live vendor API:** the address is fictional, so the deployed service loads files. The HTTP client is tested against a mock only.
 - **A full audit table for golden records.** History is derived from the source rows, so it cannot show exactly what a care manager saw on a given day if our rules change later.
-- **`GET /members/{internal_id}/history`** is built only if time allows.
+- **A history endpoint.** Source rows keep the history; a member's page shows claims and call results.
