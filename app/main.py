@@ -3,7 +3,7 @@ import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import db, logs
 from app.api import router
@@ -39,6 +39,11 @@ async def request_log(request: Request, call_next):
 async def invalid_request(request: Request, exc: RequestValidationError):
     # The default reply echoes the input, which may hold PHI.
     return JSONResponse({"detail": [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]}, 422)
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/docs")
 
 
 @app.get("/health")
