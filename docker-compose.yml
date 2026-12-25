@@ -1,0 +1,37 @@
+services:
+  app:
+    image: ${IMAGE:-caregap:local}
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4287:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://caregap_app:${APP_DB_PASSWORD}@db:5432/caregap
+      MIGRATION_DATABASE_URL: postgresql+psycopg://caregap:${DB_PASSWORD}@db:5432/caregap
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: caregap
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: caregap
+    command: postgres -c shared_buffers=64MB -c max_connections=30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caregap"]
+      interval: 5s
+      retries: 20
+    mem_limit: 256m
+
+volumes:
+  pgdata:
