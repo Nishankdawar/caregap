@@ -99,13 +99,13 @@ The target holds up to about 100 requests per second here. Beyond that it needs 
 
 ## AI-usage note
 
-**Tools:** Claude Code (Claude Sonnet 5.6) inspected the data, proposed the design, wrote the code, tests and documents, and deployed the service.
+**Tools:** Claude Code (Claude Sonnet 5.6) inspected the data, proposed designs, wrote code, tests and documents, and deployed.
 
-**Output I rejected:** for scaling, the AI planned around a bulk file and a "changed since" feed from the vendor. I noticed that the brief gives only two endpoints, so neither exists. The design was redone around those endpoints.
+**Output I rejected:** its scaling plan relied on a bulk file and "changed since" feed. The brief gives only two endpoints, so the design was redone.
 
-**A design choice I changed:** for history, the AI suggested a new table. I pointed out that the source tables already keep past data, so history can be derived from them. No extra table was added.
+**A design choice I changed:** it suggested a new history table. The source tables already keep past data, so history can be derived from them.
 
-**What I did myself:** set the requirements and technology choices; provided the server and repository; decided the consent, permission, call-result and refresh rules; chose database-first ingestion with PostgreSQL as the queue; and reviewed the running screen and diagrams, asking for fixes where they were unclear.
+**What I did myself:** inspected the JSON files with AI help; decided the raw-data tables, checkpoints, golden member table, outcome updates and background jobs; set consent, permission, call and refresh rules; chose database-first ingestion with PostgreSQL as the queue; provided the server and repository; reviewed the screen and diagrams.
 
 ## Assumptions
 
