@@ -27,11 +27,21 @@ export async function api<T>(path: string, body?: unknown, method?: string, extr
   const headers: Record<string, string> = { ...(extra as Record<string, string>) };
   if (getKey()) headers["X-API-Key"] = getKey();
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, {
+  const request = () => fetch(path, {
     method: method ?? (body === undefined ? "GET" : "POST"),
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // The service is briefly unreachable while it restarts, so reads wait and try again.
+  // Saving a call result is left alone: the person presses Save again.
+  const isRead = !path.endsWith("/outcomes");
+  let response = await request();
+  for (let i = 0; isRead && i < 8 && [502, 503, 504].includes(response.status); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    response = await request();
+  }
+  if ([502, 503, 504].includes(response.status))
+    throw new Error("The service is restarting. Please try again in a few seconds.");
   const data = await response.json().catch(() => ({}));
   if (!response.ok)
     throw new Error(typeof data.detail === "string" ? data.detail : `Request failed (${response.status})`);
