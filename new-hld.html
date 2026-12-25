@@ -22,17 +22,15 @@
 <body>
 <h1>caregap: how the whole system works</h1>
 <p><button onclick="this.textContent=document.body.classList.toggle('paused')?'Play':'Pause'">Pause</button></p>
-<div class="wrap"><svg id="d" viewBox="0 0 1300 660" role="img" aria-label="Three flows, each left to right: loading data, showing it on the dashboard, and saving a call result"></svg></div>
-
-<h2>Is ingestion a background job?</h2>
-<p><b>Not yet.</b> It runs only when an admin starts it (<b>POST /admin/ingest</b> or a command). There is no timer. The request waits until the load ends, which takes about a second for these files. For large data it should become a background worker that takes jobs from a queue.</p>
+<div class="wrap"><svg id="d" viewBox="0 0 1300 1130" role="img" aria-label="Five flows, each left to right: automatic loading, recovery after a crash, what the database holds, what the screen shows, and saving a call result"></svg></div>
 
 <h2>Good to know</h2>
 <ul>
-  <li>Boxes with the same name (golden_member, API, Dashboard, Merge + rules) are the <b>same thing</b>, drawn once per row.</li>
-  <li>Ingestion also remembers which steps are done, so after a crash it continues from there. Bad records are set aside.</li>
-  <li>When you open one member, the screen also shows their claims and past call results.</li>
-  <li>Each organisation sees only its own data.</li>
+  <li>Boxes with the same name (golden_member, API, Screen, Merge + rules) are the <b>same thing</b>, drawn once per row.</li>
+  <li><b>Loading twice changes nothing:</b> a row that is already saved is ignored, and golden_member is updated only if a value changed.</li>
+  <li>Every row carries its organisation (tenant). The login decides the tenant, and the database blocks all others.</li>
+  <li>Personal details never appear in web addresses or logs.</li>
+  <li>The data comes from the exported files today. The same worker can call the vendor's API (3 requests a second, waits on 429).</li>
 </ul>
 
 <script>
@@ -68,37 +66,67 @@ function label(x,y,str,color){
   svg.insertBefore(el("rect",{x:b.x-4,y:b.y-1,width:b.width+8,height:b.height+2,fill:"#fff",rx:4}),t);
 }
 
-// Three rows, each read left to right. Nothing crosses.
-const X=[20,285,550,815,1080], W=200, H=110;
+// Five rows, each read left to right. Nothing crosses.
+const X=[20,285,550,815,1080], W=200, H=120;
 function row(y,color,title,boxes,arrows){
-  text(20,y-18,title,20,color,"start").setAttribute("font-weight","bold");
+  box(5,y-48,1290,H+56,"none",true);
+  text(20,y-20,title,19,color,"start").setAttribute("font-weight","bold");
   boxes.forEach(([col,fill,name,...lines])=>node(X[col],y,W,H,fill,name,...lines));
   arrows.forEach(([col,words,to])=>{
     const end=to??col+1, a=X[col]+W+3, b=X[end]-4;
-    arrow([[a,y+H/2],[b,y+H/2]],color); label((a+b)/2,y+H/2-12,words,color);
+    arrow([[a,y+H/2],[b,y+H/2]],color); if(words)label((a+b)/2,y+H/2-12,words,color);
   });
 }
 const golden=["#b2f2bb","golden_member","one clean row","per member"];
 const rules=["#e5dbff","Merge + rules","newest date wins","pending or done?","can we call?"];
+const blue="#e7f5ff", ok="#d3f9d8";
 
-row(60,C.load,"1. Loading data (an admin starts it)",[
-  [0,"#d0ebff","Vendor data","member pages","recent claims"],
-  [1,"#a5d8ff","Ingestion","fetch and check","claims first"],
-  [2,"#e7f5ff","member_source","+ claim","saved as sent"],
+row(65,C.load,"1. Loading: automatic, by a background worker",[
+  [0,"#fff3bf","Timer","at start, then","every 15 minutes"],
+  [1,"#a5d8ff","Worker","separate container","one load at a time","per organisation"],
+  [2,"#d0ebff","Vendor data","1st: recent claims","2nd: member pages","1, 2, 3, 4, 5"],
+  [3,"#ffec99","One transaction","save rows as sent","rebuild members","mark step done"],
+  [4,blue,"PostgreSQL","all saved,","or nothing saved"]],
+  [[0,"start"],[1,"fetch"],[2,"each step"],[3,"commit"]]);
+
+row(245,"#c92a2a","2. If the worker crashes: checkpoints",[
+  [0,ok,"Saved ✔","claims, page 1, 2","have a row in","ingest_checkpoint"],
+  [1,"#ffc9c9","Crash on page 3","half-done page 3","is rolled back"],
+  [2,"#fff3bf","Docker restarts","the worker","by itself"],
+  [3,"#a5d8ff","Read checkpoints","same unfinished run","skip done steps"],
+  [4,ok,"Continue","pages 3, 4, 5","run marked done"]],
+  [[0,"then"],[1,""],[2,""],[3,""]]);
+
+row(425,C.build,"3. Inside the database",[
+  [0,blue,"member_source","members as sent","never changed"],
+  [1,blue,"claim","claims as sent","never changed"],
+  [2,"#ffe8cc","outreach_outcome","call results","from care managers"],
   [3,...rules],[4,...golden]],
-  [[0,"fetch"],[1,"save"],[2,"read"],[3,"write"]]);
+  [[2,"all 3 feed"],[3,"writes"]]);
+[["ingest_run","result, time, counts",0],["ingest_checkpoint","finished steps",1],["ingest_reject","bad records",2],["app_user, tenant","logins and organisations",3]]
+  .forEach(([name,what,col])=>node(X[col],575,W,70,"#f1f3f5",name,what));
+box(5,555,1290,110,"none",true); text(1180,615,"helper tables",15);
 
-row(260,C.read,"2. Showing it on the screen",[
-  [0,...golden],[2,"#fff3bf","API","checks your login","picks your data only"],
-  [4,"#d3f9d8","Dashboard","call list, search,","member page"]],
-  [[0,"rows",2],[2,"results",4]]);
+// 4: one API feeds three readers.
+box(5,690,1290,240,"none",true);
+text(20,718,"4. What the screen shows",19,C.read,"start").setAttribute("font-weight","bold");
+node(X[0],760,W,H,"#b2f2bb","golden_member","+ claim and call","history, + ingest_run");
+node(X[1],760,W,H,"#fff3bf","API","login → organisation","and role");
+arrow([[223,820],[281,820]],C.read); label(252,808,"rows",C.read);
+node(815,728,465,56,ok,"Screen: members","call list, search, member page");
+node(815,792,465,56,ok,"Screen: last load","done or failed, when, records read, every 15 min");
+node(815,856,465,56,"#eebefa","AI agents","look up one member");
+arrow([[488,820],[811,820]],C.read);
+arrow([[488,820],[650,820],[650,756],[811,756]],C.read);
+arrow([[488,820],[650,820],[650,884],[811,884]],C.read);
+label(560,808,"results",C.read);
 
-row(460,C.write,"3. A care manager records a call",[
-  [0,"#d3f9d8","Dashboard","care manager","saves the result"],
-  [1,"#fff3bf","API","checks your login"],
-  [2,"#ffe8cc","outreach_outcome","call results"],
+row(995,C.write,"5. A care manager records a call",[
+  [0,ok,"Screen","care manager","saves the result"],
+  [1,"#fff3bf","API","same call sent twice","is saved once"],
+  [2,"#ffe8cc","outreach_outcome","new row,","who and when"],
   [3,...rules],[4,...golden]],
-  [[0,"send"],[1,"save"],[2,"read"],[3,"update"]]);
+  [[0,"send"],[1,"save"],[2,"rebuild"],[3,"update"]]);
 </script>
 </body>
 </html>
