@@ -8,6 +8,8 @@ The demo shows one tenant and can record call results. Loading data and the seco
 
 **Screen:** the live address opens the call list, member search, member page with call results, and a status view. Source is in `ui/` (Next.js, TypeScript, Tailwind, shadcn/ui), built to static files and served by the API.
 
+**Design diagram:** [`system-design.html`](system-design.html) shows the whole system and each flow (download it and open it in a browser).
+
 ## How to run
 
 ```bash
